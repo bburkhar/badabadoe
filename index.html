@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hit trainer</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hit trainer">
+<meta name="theme-color" content="#e2392b">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f1e7,#17110f);--ink:light-dark(#1b1412,#f4ece2);--mute:light-dark(#6b5d55,#b5a79c);--red:#e2392b;--yel:#ffcf33;--card:light-dark(#fffdf8,#251b18);--line:light-dark(#e2d8ca,#3a2c27);--blk:light-dark(#1b1412,#0c0807)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom)}
+h1,h2,.big{font-family:"Archivo Black",Archivo,sans-serif;font-weight:400;line-height:1.05;margin:0}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 18px;font-weight:700}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible,a:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+input,textarea,select{background:var(--card);border:2px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
+a{color:inherit}
+.wrap{max-width:1100px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left))}
+.hide{display:none!important}
+.go{background:var(--red);color:#fff}
+.ghost{background:var(--line);color:var(--ink)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.note{font-size:14px;color:var(--mute);margin:10px 0 0}
+.msg{font-size:14px;color:var(--mute);min-height:1.4em;margin:6px 0 0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--red);color:#fff;padding-top:env(safe-area-inset-top)}
+header .wrap{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;padding-block:14px}
+header h1{font-size:clamp(26px,5vw,40px)}
+nav{display:flex;gap:4px;background:rgba(0,0,0,.18);padding:4px;border-radius:14px}
+nav button{background:none;color:#fff;padding:0 14px}
+nav button[aria-pressed=true]{background:#fff;color:var(--red)}
+.chips{display:flex;gap:18px;flex-wrap:wrap;padding-bottom:14px}
+.chip b{font-family:"Archivo Black";font-size:24px;font-weight:400;display:block;line-height:1}
+.chip span{font-size:13px;opacity:.9}
+</style>
+<header>
+  <div class="wrap">
+    <h1>Hit trainer</h1>
+    <nav aria-label="Views">
+      <button data-view="train" aria-pressed="true">Train</button>
+      <button data-view="library" aria-pressed="false">Songs</button>
+      <button data-view="stats" aria-pressed="false">Progress</button>
+    </nav>
+  </div>
+  <div class="wrap chips">
+    <div class="chip"><b id="cDue">–</b><span>due now</span></div>
+    <div class="chip"><b id="cNew">–</b><span>new today</span></div>
+    <div class="chip"><b id="cKnown">–</b><span>learned</span></div>
+    <div class="chip"><b id="cTotal">–</b><span>songs</span></div>
+  </div>
+</header>
+
+<style>
+#setup{padding-block:24px 48px;max-width:720px}
+#setup h2{font-size:clamp(26px,5vw,36px);margin-bottom:8px}
+#setup ol{padding-inline-start:22px}
+#setup li{margin:10px 0}
+.uri{display:flex;gap:8px;margin:6px 0}
+.uri code{flex:1;background:var(--card);border:2px dashed var(--line);border-radius:10px;padding:10px 12px;overflow-wrap:anywhere;font-size:14px}
+</style>
+<section id="setup" class="wrap hide">
+  <h2>Connect your Spotify</h2>
+  <p>One-time setup, about five minutes. The trainer then plays songs in your Spotify app while you keep this screen open.</p>
+  <ol>
+    <li>On a computer, go to <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">developer.spotify.com/dashboard</a>, log in with your Spotify account and choose <b>Create app</b>.</li>
+    <li>Give it any name and description. Under <b>Redirect URIs</b> paste exactly this address:
+      <div class="uri"><code id="redir"></code><button class="ghost" id="copyRedir" type="button">Copy</button></div></li>
+    <li>Tick <b>Web API</b>, accept the terms and save. Open the app's settings and copy the <b>Client ID</b>.</li>
+    <li>Paste the Client ID here and connect:</li>
+  </ol>
+  <form id="cidF" class="row">
+    <input id="cid" placeholder="Client ID" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Spotify Client ID" style="flex:1 1 240px">
+    <button class="go">Connect Spotify</button>
+  </form>
+  <p class="msg" id="setupMsg"></p>
+</section>
+
+<style>
+#train{padding-block:22px 48px}
+.mode{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:18px}
+.seg{display:flex;background:var(--line);padding:4px;border-radius:14px}
+.seg button{background:none;padding:0 14px}
+.seg button[aria-pressed=true]{background:var(--blk);color:#fff}
+.mode small{color:var(--mute);font-size:14px}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:28px;align-items:center}
+@media(max-width:760px){.stage{grid-template-columns:minmax(0,1fr);gap:18px}.disc{max-width:230px;margin:0 auto}}
+.disc{position:relative;aspect-ratio:1;width:100%}
+.disc svg{width:100%;height:100%;display:block}
+.spin svg,.spin .art{animation:spin 2.4s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.disc .art{position:absolute;left:30%;top:30%;width:40%;height:40%;border-radius:50%;object-fit:cover}
+.disc .yr{position:absolute;inset:0;display:grid;place-items:center;font-family:"Archivo Black";font-size:clamp(30px,7vw,56px);color:#1b1412;pointer-events:none}
+.disc .yr.onart{color:#fff;text-shadow:0 2px 8px #000}
+.card{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:clamp(18px,3vw,30px)}
+.tag{font-size:14px;font-weight:700;color:var(--red)}
+.card h2{font-size:clamp(28px,4.6vw,46px);margin:6px 0;overflow-wrap:anywhere}
+.card .artist{font-size:20px;font-weight:600;color:var(--mute);margin:0 0 14px}
+.qline{font-size:22px;font-weight:700;margin:6px 0 16px}
+.play{background:#1db954;color:#0b2a16;border-radius:999px;min-height:56px;padding:0 26px;font-size:18px}
+.guess{display:grid;grid-template-columns:minmax(0,150px) auto;gap:10px;margin:14px 0 6px}
+.checks{display:flex;gap:18px;flex-wrap:wrap;margin:10px 0 0}
+.checks label{display:flex;gap:8px;align-items:center;min-height:44px}
+.checks input{width:22px;height:22px;min-height:0}
+.warn{background:light-dark(#fff3cd,#3a3015);border-radius:12px;padding:12px 14px;margin:12px 0 0;font-size:15px}
+.warn a{font-weight:700}
+.verdict{font-size:18px;font-weight:700;margin:4px 0 16px}
+.grades{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.grades button{display:flex;flex-direction:column;justify-content:center;padding:8px 4px;min-height:64px;background:var(--line);color:var(--ink);line-height:1.2}
+.grades button small{font-weight:400;font-size:13px;opacity:.8}
+.grades button.sug{background:var(--yel);color:#1b1412;box-shadow:0 0 0 3px var(--blk) inset}
+.done h2{font-size:clamp(28px,4vw,40px)}
+</style>
+<main id="train" class="wrap">
+  <div class="mode">
+    <div class="seg" role="group" aria-label="Quiz type">
+      <button id="mListen" aria-pressed="true">Listen</button>
+      <button id="mYear" aria-pressed="false">Year only</button>
+    </div>
+    <small id="modeHelp"></small>
+  </div>
+  <div class="stage">
+    <div class="disc" id="disc">
+      <svg viewBox="0 0 200 200" aria-hidden="true">
+        <circle cx="100" cy="100" r="98" fill="#140e0c"/>
+        <g fill="none" stroke="#2c2220" stroke-width="1"><circle cx="100" cy="100" r="90"/><circle cx="100" cy="100" r="82"/><circle cx="100" cy="100" r="74"/><circle cx="100" cy="100" r="66"/><circle cx="100" cy="100" r="58"/><circle cx="100" cy="100" r="50"/></g>
+        <path d="M40 60 A70 70 0 0 1 80 32" stroke="#4a3b37" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <circle cx="100" cy="100" r="40" id="label" fill="#ffcf33"/>
+        <circle cx="100" cy="100" r="3" fill="#140e0c"/>
+      </svg>
+      <img class="art hide" id="art" alt="">
+      <div class="yr" id="discYr">?</div>
+    </div>
+    <div class="card" id="card" aria-live="polite"></div>
+  </div>
+</main>
+
+<style>
+#library{padding-block:24px 48px}
+.cols{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:28px}
+@media(max-width:860px){.cols{grid-template-columns:minmax(0,1fr)}}
+.tools{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.tools input{flex:1 1 220px}
+.tools select{flex:0 1 180px;width:auto}
+.list{border-top:2px solid var(--line)}
+.song{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.song .meta{font-size:14px;color:var(--mute)}
+.song .yr{font-family:"Archivo Black";font-size:22px;align-self:center}
+.song details{grid-column:1/-1}
+.song summary{cursor:pointer;font-size:14px;color:var(--mute);min-height:32px;display:flex;align-items:center}
+.ed{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:8px 0}
+.ed .full{grid-column:1/-1}
+.ed label{font-size:13px;color:var(--mute)}
+.dk{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:10px;align-items:center;min-height:40px;font-size:15px}.dk input{width:22px;height:22px;min-height:0}.dk small{color:var(--mute)}
+.pill{font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--line);margin-inline-start:6px;white-space:nowrap}
+.pill.due{background:var(--yel);color:#1b1412}
+.pill.off{background:transparent;border:1px solid var(--line)}
+.panel{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:18px;margin-bottom:18px}
+.panel h2{font-size:22px;margin-bottom:10px}
+.panel form{display:grid;gap:10px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,110px);gap:10px;align-items:center}
+textarea{min-height:110px;font-size:14px;font-family:ui-monospace,Menlo,monospace}
+#more{margin-top:12px}
+</style>
+<section id="library" class="wrap hide">
+  <div class="cols">
+    <div>
+      <div class="tools">
+        <input id="q" type="search" placeholder="Search title, artist or year" aria-label="Search songs">
+        <select id="deck" aria-label="Edition"></select>
+        <select id="filt" aria-label="Filter">
+          <option value="all">All songs</option><option value="due">Due now</option><option value="new">Not seen yet</option>
+          <option value="learn">Learning</option><option value="known">Learned</option><option value="off">Skipped</option><option value="mine">Added by me</option>
+        </select>
+      </div>
+      <div class="list" id="list"></div>
+      <button class="ghost hide" id="more">Show more</button>
+    </div>
+    <div>
+      <div class="panel">
+        <h2>Import a Spotify playlist</h2>
+        <form id="plF">
+          <input id="plU" placeholder="Playlist link from Spotify (Share → Copy link)" aria-label="Playlist link">
+          <label class="row" style="font-size:15px"><input type="checkbox" id="plFix" checked style="width:22px;height:22px;min-height:0"> Look up the original release year</label>
+          <button class="go" id="plB">Import playlist</button>
+          <p class="msg" id="plMsg"></p>
+        </form>
+        <p class="note">Spotify often lists a remaster's year. With the box ticked, the app searches for the earliest release of each song, which takes a moment per song. You can correct any year under Edit.</p>
+      </div>
+      <div class="panel">
+        <h2>Add one song</h2>
+        <form id="addF">
+          <input id="aT" placeholder="Title" required aria-label="Title">
+          <div class="two"><input id="aA" placeholder="Artist" required aria-label="Artist"><input id="aY" type="number" inputmode="numeric" min="1900" max="2100" placeholder="Year" required aria-label="Year"></div>
+          <input id="aL" placeholder="Spotify song link (optional)" aria-label="Spotify song link">
+          <button class="go">Add to deck</button>
+          <p class="msg" id="addMsg"></p>
+        </form>
+      </div>
+      <div class="panel">
+        <h2>Settings</h2>
+        <div class="two"><label for="npd">New songs per day</label><input id="npd" type="number" min="0" max="200" value="15"></div>
+        <div class="two" style="margin-top:10px;grid-template-columns:minmax(0,1fr) minmax(0,170px)"><label for="startAt">Start songs</label>
+          <select id="startAt"><option value="0">At the beginning</option><option value="30">30 s in (skip intro)</option><option value="rand">At a random spot</option></select></div>
+        <label class="row" style="margin-top:10px;font-size:15px"><input type="checkbox" id="auto" style="width:22px;height:22px;min-height:0"> Play the next song automatically</label>
+        <h2 style="font-size:18px;margin:18px 0 4px">Editions to train</h2>
+        <p class="note" style="margin:0 0 8px">Songs that appear in several editions come first, because those are the classics.</p>
+        <div id="decks"></div>
+        <div class="row" style="margin-top:14px"><button class="ghost" id="bak">Back up progress</button><label class="ghost" style="display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:12px;font-weight:700;cursor:pointer;background:var(--line)">Restore<input type="file" id="rest" accept=".json,application/json" class="hide"></label></div>
+        <div class="row" style="margin-top:10px"><button class="ghost" id="logout">Disconnect Spotify</button></div>
+        <p class="msg" id="setMsg"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+#stats{padding-block:24px 48px}
+#stats h2{font-size:clamp(26px,4vw,36px);margin-bottom:6px}
+.sub{color:var(--mute);margin:0 0 22px}
+.big3{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:28px}
+.big3 div{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:14px}
+.big3 b{font-family:"Archivo Black";font-weight:400;font-size:32px;display:block;line-height:1.1}
+.big3 span{font-size:14px;color:var(--mute)}
+.dec{display:grid;grid-template-columns:52px minmax(0,1fr) 64px;gap:10px;align-items:center;margin:8px 0}
+.dec .lab{font-weight:700}
+.bar{height:26px;background:var(--line);border-radius:8px;overflow:hidden;display:flex}
+.bar i{display:block;height:100%}
+.bar .k{background:var(--red)}.bar .l{background:var(--yel)}
+.dec .n{font-size:14px;color:var(--mute);text-align:end}
+.legend{display:flex;gap:16px;font-size:14px;color:var(--mute);margin:4px 0 12px;flex-wrap:wrap}
+.legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-inline-end:6px;vertical-align:-1px;background:var(--c)}
+</style>
+<section id="stats" class="wrap hide">
+  <h2 id="sHead">Your music memory</h2>
+  <p class="sub" id="sSub"></p>
+  <div class="big3" id="big3"></div>
+  <h2 style="font-size:22px">By decade</h2>
+  <div class="legend"><span style="--c:var(--red)">Learned (3+ weeks)</span><span style="--c:var(--yel)">Learning</span><span style="--c:var(--line)">Not seen yet</span></div>
+  <div id="decs"></div>
+</section>
+
+<script>
+{
+// ---------- songs come from songs.json: {decks:[names], songs:[[title, artist, year, [deck indexes]]]} ----------
+let DECKS = [];
+const DAY = 864e5, MIN = 6e4, KEY = 'hit-trainer-v1';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hash = s => { let h = 2166136261; for (const c of s) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
+const today = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\(.*?\)|\[.*?\]/g, ' ').replace(/ - .*$/, '').replace(/[^a-z0-9ø]+/g, ' ').trim();
+const trackId = l => (String(l || '').match(/open\.spotify\.com\/(?:intl-[a-z]+\/)?track\/([A-Za-z0-9]{22})/) || [])[1];
+const safeImg = u => /^https:\/\//.test(u || '') ? u : '';
+
+// ---------- state ----------
+let cards = [];
+const OFF_BY_DEFAULT = ['Schlagerparty', 'Bayern', 'Hitster France', 'Hungary', 'Finland', 'Central Europe'];
+const prog = {};   // id -> {iv, ef, due, reps, lapses, off, uri, img, dur}
+let settings = { npd: 15, mode: 'listen', day: today(), newToday: 0, errs: [], start: '0', auto: true, decks: null };
+let view = 'train', cur = null, revealed = false, guess = '', knewT = false, knewA = false, shown = 60;
+let playState = 'idle', playErr = '';   // idle | loading | playing | paused | error
+
+const P = id => prog[id] || (prog[id] = { iv: 0, ef: 2.5, due: 0, reps: 0, lapses: 0 });
+const seen = c => prog[c.id] && prog[c.id].reps > 0;
+const deckOn = c => c.custom || !settings.decks || c.d.some(i => settings.decks.includes(i));
+const isOff = c => prog[c.id]?.off || !deckOn(c);
+const status = c => prog[c.id]?.off ? 'off' : !deckOn(c) ? 'eoff' : !seen(c) ? 'new' : prog[c.id].due <= Date.now() ? 'due' : prog[c.id].iv >= 21 ? 'known' : 'learn';
+
+// ---------- local storage ----------
+function load() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (!raw) return;
+    (raw.custom || []).forEach(c => { if (c && c.id && !cards.some(x => x.id === c.id)) cards.push({ id: c.id, t: String(c.t), a: String(c.a), y: +c.y, custom: true, at: c.at || 0, d: [] }); });
+    Object.assign(prog, raw.prog || {});
+    settings = { ...settings, ...(raw.settings || {}) };
+  } catch (e) {}
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify({ custom: cards.filter(c => c.custom), prog, settings: { ...settings, errs: settings.errs.slice(-200) } })); }
+  catch (e) { $('setMsg').textContent = 'Could not save on this device. Is private browsing on?'; }
+}
+
+// ---------- Spotify auth (PKCE) ----------
+const REDIRECT = location.origin + location.pathname;
+const SCOPES = 'user-modify-playback-state user-read-playback-state playlist-read-private playlist-read-collaborative';
+const auth = { get cid() { return localStorage.getItem('ht-cid') || ''; }, get tok() { try { return JSON.parse(localStorage.getItem('ht-tok') || 'null'); } catch (e) { return null; } } };
+const setTok = t => t ? localStorage.setItem('ht-tok', JSON.stringify(t)) : localStorage.removeItem('ht-tok');
+const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+async function login(cid) {
+  const ver = b64url(crypto.getRandomValues(new Uint8Array(48)));
+  const chal = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ver)));
+  localStorage.setItem('ht-cid', cid); localStorage.setItem('ht-ver', ver);
+  const u = new URL('https://accounts.spotify.com/authorize');
+  Object.entries({ client_id: cid, response_type: 'code', redirect_uri: REDIRECT, code_challenge_method: 'S256', code_challenge: chal, scope: SCOPES }).forEach(([k, v]) => u.searchParams.set(k, v));
+  location.href = u.toString();
+}
+async function tokenCall(body) {
+  const r = await fetch('https://accounts.spotify.com/api/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error_description || j.error || 'Spotify said no');
+  return j;
+}
+async function finishLogin() {
+  const p = new URLSearchParams(location.search);
+  if (!p.has('code') && !p.has('error')) return;
+  history.replaceState(null, '', REDIRECT);
+  if (p.has('error')) { $('setupMsg').textContent = 'Spotify login was cancelled.'; return; }
+  const ver = localStorage.getItem('ht-ver');
+  if (!ver || !auth.cid) { $('setupMsg').textContent = 'Login came back in a different window. Open the trainer in Safari and connect again there.'; return; }
+  try {
+    const j = await tokenCall({ grant_type: 'authorization_code', code: p.get('code'), redirect_uri: REDIRECT, client_id: auth.cid, code_verifier: ver });
+    setTok({ access: j.access_token, refresh: j.refresh_token, exp: Date.now() + j.expires_in * 1000 });
+    localStorage.removeItem('ht-ver');
+  } catch (e) { $('setupMsg').textContent = 'Login failed: ' + e.message + '. Check that the Redirect URI in your Spotify app matches exactly.'; }
+}
+async function access(force) {
+  const t = auth.tok;
+  if (!t) throw new Error('login');
+  if (!force && t.exp - 60000 > Date.now()) return t.access;
+  try {
+    const j = await tokenCall({ grant_type: 'refresh_token', refresh_token: t.refresh, client_id: auth.cid });
+    setTok({ access: j.access_token, refresh: j.refresh_token || t.refresh, exp: Date.now() + j.expires_in * 1000 });
+    return j.access_token;
+  } catch (e) { setTok(null); showSetup('Your Spotify login expired. Connect again.'); throw new Error('login'); }
+}
+async function api(path, opts = {}, tries = 0) {
+  const tok = await access(tries > 0 && opts._401);
+  const r = await fetch('https://api.spotify.com/v1' + path, { ...opts, headers: { Authorization: 'Bearer ' + tok, ...(opts.body ? { 'Content-Type': 'application/json' } : {}) } });
+  if (r.status === 401 && tries < 1) return api(path, { ...opts, _401: true }, tries + 1);
+  if (r.status === 429 && tries < 3) { await sleep((+r.headers.get('Retry-After') || 2) * 1000); return api(path, opts, tries + 1); }
+  if (r.status === 204 || r.status === 202) return null;
+  const j = await r.json().catch(() => null);
+  if (!r.ok) { const e = new Error(j?.error?.message || ('Spotify error ' + r.status)); e.status = r.status; e.reason = j?.error?.reason; throw e; }
+  return j;
+}
+
+// ---------- finding and playing songs ----------
+const yearOf = tr => parseInt(tr?.album?.release_date, 10) || 0;
+const BAD = /\b(live|karaoke|instrumental|cover|tribute|remix|acoustic|demo|re-?recorded|sped up|slowed)\b/i;
+function remember(c, tr) {
+  const imgs = tr.album?.images || [];
+  Object.assign(P(c.id), { uri: tr.uri, img: safeImg((imgs.find(i => i.width && i.width <= 320) || imgs[0] || {}).url), dur: tr.duration_ms || 0 });
+}
+async function findTrack(t, a, y) {
+  const q = `track:${norm(t)} artist:${norm(a)}`;
+  const j = await api('/search?type=track&limit=10&q=' + encodeURIComponent(q));
+  let list = j?.tracks?.items || [];
+  if (!list.length) list = (await api('/search?type=track&limit=10&q=' + encodeURIComponent(norm(t) + ' ' + norm(a))))?.tracks?.items || [];
+  const na = norm(a), nt = norm(t);
+  const score = tr => {
+    let s = 0;
+    if (!tr.artists.some(x => { const n = norm(x.name); return n.includes(na) || na.includes(n); })) s += 100;
+    if (!norm(tr.name).startsWith(nt) && !nt.startsWith(norm(tr.name))) s += 50;
+    if (BAD.test(tr.name) || BAD.test(tr.album?.name || '')) s += 40;
+    if (tr.album?.album_type === 'compilation') s += 8;
+    const yr = yearOf(tr);
+    s += y ? Math.min(30, Math.abs(yr - y)) : (yr ? (yr - 1900) / 10 : 20);
+    return s;
+  };
+  return list.slice().sort((p, q2) => score(p) - score(q2))[0] || null;
+}
+async function ensureTrack(c) {
+  const p = P(c.id);
+  if (p.uri) return true;
+  const id = trackId(p.link || c.link);
+  const tr = id ? await api('/tracks/' + id) : await findTrack(c.t, c.a, c.y);
+  if (!tr) return false;
+  remember(c, tr); save(); return true;
+}
+async function device() {
+  const d = (await api('/me/player/devices'))?.devices || [];
+  return d.find(x => x.is_active) || d.find(x => x.type === 'Smartphone') || d[0] || null;
+}
+async function play(c) {
+  playState = 'loading'; playErr = ''; renderTrain();
+  try {
+    if (!(await ensureTrack(c))) throw Object.assign(new Error('nf'), { nf: true });
+    const dev = await device();
+    if (!dev) throw Object.assign(new Error('nodev'), { nodev: true });
+    const p = prog[c.id], dur = p.dur || 180000;
+    const pos = settings.start === '30' ? Math.min(30000, dur / 3) : settings.start === 'rand' ? Math.floor(dur * (0.15 + Math.random() * 0.45)) : 0;
+    await api('/me/player/play?device_id=' + encodeURIComponent(dev.id), { method: 'PUT', body: JSON.stringify({ uris: [p.uri], position_ms: Math.floor(pos) }) });
+    if (cur === c) playState = 'playing';
+  } catch (e) {
+    if (e.message === 'login') return;
+    playState = 'error';
+    playErr = e.nf ? 'nf' : (e.nodev || e.reason === 'NO_ACTIVE_DEVICE' || e.status === 404) ? 'nodev' : e.reason === 'PREMIUM_REQUIRED' ? 'prem' : e.message;
+  }
+  if (cur === c) renderTrain();
+}
+async function pause() {
+  try { await api('/me/player/pause', { method: 'PUT' }); playState = 'paused'; } catch (e) { playState = 'paused'; }
+  renderTrain();
+}
+async function resume() {
+  try { await api('/me/player/play', { method: 'PUT' }); playState = 'playing'; } catch (e) { playState = 'error'; playErr = 'nodev'; }
+  renderTrain();
+}
+
+// ---------- scheduling (SM-2 style) ----------
+function plan(c, g) {
+  const p = { ...P(c.id) }, now = Date.now();
+  if (g === 0) { p.lapses += p.reps ? 1 : 0; p.iv = 0; p.ef = Math.max(1.3, p.ef - 0.2); p.due = now + 10 * MIN; }
+  else {
+    if (g === 1) { p.iv = p.iv ? Math.max(1, p.iv * 1.2) : 1; p.ef = Math.max(1.3, p.ef - 0.15); }
+    if (g === 2) p.iv = !p.iv ? 1 : p.iv < 3 ? 3 : p.iv * p.ef;
+    if (g === 3) { p.iv = !p.iv ? 4 : Math.max(p.iv * p.ef * 1.3, 4); p.ef += 0.15; }
+    p.iv = Math.round(p.iv * 10) / 10; p.due = now + p.iv * DAY;
+  }
+  p.reps += 1;
+  return p;
+}
+const fmt = p => { const d = p.due - Date.now(); if (d < 60 * MIN) return Math.max(1, Math.round(d / MIN)) + ' min'; const n = Math.round(d / DAY); return n < 31 ? n + (n === 1 ? ' day' : ' days') : n < 365 ? Math.round(n / 30) + ' mo' : (n / 365).toFixed(1) + ' yr'; };
+function rollDay() { if (settings.day !== today()) { settings.day = today(); settings.newToday = 0; } }
+function pick() {
+  rollDay();
+  const now = Date.now(), live = cards.filter(c => !isOff(c));
+  const due = live.filter(c => seen(c) && prog[c.id].due <= now).sort((a, b) => prog[a.id].due - prog[b.id].due);
+  if (due.length) return due[0];
+  if (settings.newToday < settings.npd) {
+    const fresh = live.filter(c => !seen(c));
+    if (fresh.length) {
+      const mine = fresh.filter(c => c.custom).sort((a, b) => (a.at || 0) - (b.at || 0));
+      return mine[0] || fresh.sort((a, b) => b.d.length - a.d.length || hash(a.id + 'x').localeCompare(hash(b.id + 'x')))[0];
+    }
+  }
+  return live.filter(c => seen(c) && prog[c.id].due <= now + 20 * MIN).sort((a, b) => prog[a.id].due - prog[b.id].due)[0] || null;
+}
+
+// ---------- render ----------
+function chips() {
+  rollDay();
+  const now = Date.now(), live = cards.filter(c => !isOff(c));
+  $('cDue').textContent = live.filter(c => seen(c) && prog[c.id].due <= now).length;
+  $('cNew').textContent = Math.max(0, Math.min(settings.npd - settings.newToday, live.filter(c => !seen(c)).length));
+  $('cKnown').textContent = live.filter(c => seen(c) && prog[c.id].iv >= 21).length;
+  $('cTotal').textContent = live.length;
+}
+function suggest(c) {
+  const g = parseInt(guess, 10);
+  let s = isNaN(g) ? null : (d => d === 0 ? 3 : d <= 2 ? 2 : d <= 5 ? 1 : 0)(Math.abs(g - c.y));
+  if (settings.mode === 'listen') {
+    const k = (knewT ? 1 : 0) + (knewA ? 1 : 0);
+    if (k === 0) s = 0; else if (k === 1) s = s === null ? 1 : Math.min(s, 1); else if (s === null) s = 2;
+  }
+  return s;
+}
+function playerHtml() {
+  const btn = playState === 'loading' ? '<button class="play" disabled>Starting…</button>'
+    : playState === 'playing' ? '<button class="play" data-p="pause">❚❚ Pause</button><button class="ghost" data-p="play">↺ From the top</button>'
+    : playState === 'paused' ? '<button class="play" data-p="resume">▶ Resume</button><button class="ghost" data-p="play">↺ Start over</button>'
+    : '<button class="play" data-p="play">▶ Play song</button>';
+  const err = playState !== 'error' ? '' : playErr === 'nodev'
+    ? `<div class="warn">Spotify isn't awake on your phone. <a href="spotify:">Open Spotify</a>, play any song for a second, come back and tap Play.</div>`
+    : playErr === 'nf' ? '<div class="warn">Couldn\'t find this song on Spotify. Paste its Spotify link under Songs → Edit, or skip it there.</div>'
+    : playErr === 'prem' ? '<div class="warn">Spotify says this needs Premium on the account you connected.</div>'
+    : `<div class="warn">${esc(playErr)}</div>`;
+  return `<div class="row">${btn}</div>${err}`;
+}
+function setDisc(spin, yr, img, color) {
+  $('disc').classList.toggle('spin', spin);
+  $('discYr').textContent = yr;
+  $('art').classList.toggle('hide', !img);
+  if (img && $('art').getAttribute('src') !== img) $('art').src = img;
+  $('discYr').classList.toggle('onart', !!img);
+  $('label').setAttribute('fill', color || '#ffcf33');
+}
+function renderTrain() {
+  const card = $('card');
+  const listen = settings.mode === 'listen';
+  $('mListen').setAttribute('aria-pressed', listen); $('mYear').setAttribute('aria-pressed', !listen);
+  $('modeHelp').textContent = listen ? 'Hear the song, name it, guess the year.' : 'See title and artist, guess the year.';
+  if (!cur) cur = pick();
+  const c = cur;
+  if (!c) {
+    setDisc(false, '✓');
+    const left = cards.filter(x => !isOff(x) && !seen(x)).length;
+    card.innerHTML = `<div class="done"><span class="tag">All done for now</span><h2>Nothing due right now</h2>
+      <p class="note">Come back tomorrow for your reviews${left ? ', or learn a few more new songs now.' : '.'}</p>
+      <div class="row" style="margin-top:16px">${left ? '<button class="go" id="extra">5 more new songs</button>' : ''}<button class="ghost" id="toLib">Add songs</button></div></div>`;
+    return;
+  }
+  const p = prog[c.id], isNew = !seen(c);
+  const tag = isNew ? 'New song' : 'Review' + (p.lapses ? ' · forgotten ' + p.lapses + '×' : '');
+  if (!revealed) {
+    setDisc(playState === 'playing', '?');
+    card.innerHTML = `<span class="tag">${tag}</span>` + (listen
+      ? `<p class="qline">Which song is this?</p>${playerHtml()}
+         <div class="checks"><label><input type="checkbox" id="kT" ${knewT ? 'checked' : ''}> I knew the title</label><label><input type="checkbox" id="kA" ${knewA ? 'checked' : ''}> I knew the artist</label></div>`
+      : `<h2>${esc(c.t)}</h2><p class="artist">${esc(c.a)}</p>${playerHtml()}`) +
+      `<form class="guess" id="gF"><input id="gY" type="number" inputmode="numeric" min="1900" max="2100" placeholder="Year" aria-label="Your year guess" value="${esc(guess)}"><button class="go">Reveal</button></form>
+       <p class="note">Say the title and artist out loud, type a year if you like, then reveal.</p>`;
+    return;
+  }
+  const g = parseInt(guess, 10), d = isNaN(g) ? null : g - c.y;
+  setDisc(playState === 'playing', c.y, p?.img, d === null ? '#ffcf33' : Math.abs(d) <= 2 ? '#7fd77a' : Math.abs(d) <= 5 ? '#ffcf33' : '#ff8a7a');
+  const verdict = d === null ? 'No year guess this time.' : d === 0 ? `Year spot on: ${c.y}.` : `You said ${g}: ${Math.abs(d)} year${Math.abs(d) === 1 ? '' : 's'} too ${d > 0 ? 'late' : 'early'}.`;
+  const s = suggest(c), names = ['Again', 'Hard', 'Good', 'Easy'];
+  card.innerHTML = `<span class="tag">${tag}</span><h2>${esc(c.t)}</h2><p class="artist">${esc(c.a)} · ${c.y}</p>
+    ${c.d.length ? `<p class="note" style="margin:-6px 0 12px">${esc(deckLine(c))}</p>` : ''}<p class="verdict">${esc(verdict)}</p>
+    <div class="grades">${names.map((n, i) => `<button data-g="${i}" class="${s === i ? 'sug' : ''}">${n}<small>${fmt(plan(c, i))}</small></button>`).join('')}</div>
+    <p class="note">Yellow is the suggestion from your answers. It decides when this song comes back.</p>`;
+}
+function reveal() { const y = $('gY'); if (y) guess = y.value.trim(); revealed = true; renderTrain(); }
+function grade(g) {
+  if (!cur || !revealed) return;
+  const c = cur, wasNew = !seen(c);
+  prog[c.id] = { ...P(c.id), ...plan(c, g) };
+  if (wasNew) settings.newToday++;
+  const n = parseInt(guess, 10);
+  if (!isNaN(n)) settings.errs = [...settings.errs, Math.abs(n - c.y)].slice(-200);
+  settings.log = [...(settings.log || []), { k: (knewT ? 1 : 0) + (knewA ? 1 : 0) }].slice(-200);
+  save();
+  const wasPlaying = playState === 'playing';
+  cur = null; revealed = false; guess = ''; knewT = knewA = false; playState = 'idle';
+  chips(); renderTrain();
+  if (cur && settings.mode === 'listen' && settings.auto) play(cur);
+  else if (wasPlaying) { api('/me/player/pause', { method: 'PUT' }).catch(() => {}); }
+}
+
+function renderLib() {
+  const q = $('q').value.trim().toLowerCase(), f = $('filt').value;
+  const dk = $('deck').value;
+  let rows = cards.filter(c => (dk === '' ? deckOn(c) : c.d.includes(+dk)) && (!q || (c.t + ' ' + c.a + ' ' + c.y).toLowerCase().includes(q)) && (f === 'all' || (f === 'mine' ? c.custom : status(c) === f)));
+  rows.sort((a, b) => a.y - b.y || a.t.localeCompare(b.t));
+  const total = rows.length; rows = rows.slice(0, shown);
+  const label = { new: 'not seen', due: 'due', learn: 'learning', known: 'learned', off: 'skipped', eoff: 'edition off' };
+  $('list').innerHTML = rows.length ? rows.map(c => {
+    const st = status(c), p = prog[c.id];
+    const next = p && p.reps && st !== 'off' && st !== 'due' ? ' · next in ' + fmt(p) : '';
+    return `<div class="song" data-id="${c.id}"><div><b>${esc(c.t)}</b><span class="pill ${st === 'due' ? 'due' : st === 'off' ? 'off' : ''}">${label[st]}</span>
+      <div class="meta">${esc(c.a)}${next}${c.custom ? ' · added by you' : ' · ' + esc(deckLine(c))}</div></div><div class="yr">${c.y}</div>
+      <details><summary>Edit</summary><div class="ed">
+        <div class="full"><label for="l_${c.id}">Spotify song link (use this if the wrong version plays)</label><input id="l_${c.id}" data-k="link" value="${esc(p?.link || '')}" placeholder="https://open.spotify.com/track/..."></div>
+        <div><label for="t_${c.id}">Title</label><input id="t_${c.id}" data-k="t" value="${esc(c.t)}" ${c.custom ? '' : 'disabled'}></div>
+        <div><label for="a_${c.id}">Artist</label><input id="a_${c.id}" data-k="a" value="${esc(c.a)}" ${c.custom ? '' : 'disabled'}></div>
+        <div><label for="y_${c.id}">Year</label><input id="y_${c.id}" data-k="y" type="number" inputmode="numeric" value="${c.y}" ${c.custom ? '' : 'disabled'}></div><div></div>
+        <div class="full row"><button class="ghost" data-act="off">${isOff(c) ? 'Bring back' : 'Skip this song'}</button>${seen(c) ? '<button class="ghost" data-act="reset">Reset progress</button>' : ''}${c.custom ? '<button class="ghost" data-act="del">Delete</button>' : ''}</div>
+      </div></details></div>`;
+  }).join('') : '<p class="note">No songs match.</p>';
+  $('more').classList.toggle('hide', total <= shown);
+  $('npd').value = settings.npd; $('startAt').value = settings.start; $('auto').checked = !!settings.auto;
+}
+
+const deckLine = c => { const n = c.d.map(i => DECKS[i].replace(/^Hitster /, '')); return n.length > 2 ? n.slice(0, 2).join(', ') + ' +' + (n.length - 2) : n.join(', '); };
+function renderDecks() {
+  const cnt = DECKS.map((_, i) => cards.filter(c => c.d.includes(i)).length);
+  $('decks').innerHTML = DECKS.map((d, i) => `<label class="dk"><input type="checkbox" data-dk="${i}" ${settings.decks.includes(i) ? 'checked' : ''}> <span>${esc(d)}</span><small>${cnt[i]}</small></label>`).join('');
+  $('deck').innerHTML = '<option value="">All switched-on editions</option>' + DECKS.map((d, i) => `<option value="${i}">${esc(d)}</option>`).join('');
+}
+function renderStats() {
+  const live = cards.filter(c => !isOff(c)), s = live.filter(seen);
+  const e = settings.errs.slice(-50), avg = e.length ? e.reduce((a, b) => a + b, 0) / e.length : null;
+  const lg = (settings.log || []).slice(-50), both = lg.length ? Math.round(100 * lg.filter(x => x.k === 2).length / lg.length) : null;
+  $('sHead').textContent = both === null ? 'Your music memory' : `You named ${both}% of recent songs`;
+  $('sSub').textContent = lg.length ? `Title and artist both right, over your last ${lg.length} songs` + (avg === null ? '.' : `. Your year guesses are off by ${avg.toFixed(1)} years on average.`) : 'Train a few songs and your scores show up here.';
+  $('big3').innerHTML = [[s.length, 'songs studied'], [live.filter(c => seen(c) && prog[c.id].iv >= 21).length, 'learned (3+ weeks)'], [e.length ? Math.round(100 * e.filter(x => x <= 2).length / e.length) + '%' : '–', 'years within 2'], [live.length - s.length, 'still to discover']]
+    .map(([b, l]) => `<div><b>${b}</b><span>${l}</span></div>`).join('');
+  const decs = {};
+  live.forEach(c => { const d = Math.floor(c.y / 10) * 10; (decs[d] = decs[d] || { n: 0, k: 0, l: 0 }).n++; if (seen(c)) prog[c.id].iv >= 21 ? decs[d].k++ : decs[d].l++; });
+  $('decs').innerHTML = Object.keys(decs).sort().map(d => { const x = decs[d]; return `<div class="dec"><span class="lab">${String(d).slice(2)}s</span><div class="bar"><i class="k" style="width:${100 * x.k / x.n}%"></i><i class="l" style="width:${100 * x.l / x.n}%"></i></div><span class="n">${x.k + x.l}/${x.n}</span></div>`; }).join('');
+}
+
+function showSetup(msg) {
+  ['train', 'library', 'stats'].forEach(v => $(v).classList.add('hide'));
+  $('setup').classList.remove('hide');
+  $('redir').textContent = REDIRECT; $('cid').value = auth.cid;
+  if (msg) $('setupMsg').textContent = msg;
+}
+function show(v) {
+  if (!auth.tok) return showSetup();
+  view = v; $('setup').classList.add('hide');
+  document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === v));
+  ['train', 'library', 'stats'].forEach(x => $(x).classList.toggle('hide', x !== v));
+  if (v === 'train') renderTrain(); if (v === 'library') renderLib(); if (v === 'stats') renderStats();
+}
+
+// ---------- adding songs ----------
+function addCard(t, a, y, extra = {}) {
+  t = String(t).trim(); a = String(a).trim(); y = parseInt(y, 10);
+  if (!t || !a || !(y >= 1900 && y <= 2100)) return 'bad';
+  if (cards.some(c => norm(c.t) === norm(t) && norm(c.a) === norm(a))) return 'dup';
+  const c = { id: 'u' + hash(t + '|' + a + '|' + Date.now() + Math.random()), t, a, y, custom: true, at: Date.now(), d: [] };
+  cards.push(c); prog[c.id] = { iv: 0, ef: 2.5, due: 0, reps: 0, lapses: 0, ...extra };
+  return 'ok';
+}
+async function earliestYear(tr) {
+  try {
+    const na = norm(tr.artists[0].name), nt = norm(tr.name);
+    const j = await api('/search?type=track&limit=10&q=' + encodeURIComponent(`track:${nt} artist:${na}`));
+    const ys = (j?.tracks?.items || []).filter(x => norm(x.name).startsWith(nt) && x.artists.some(z => norm(z.name) === na) && x.album?.album_type !== 'compilation' && !BAD.test(x.name)).map(yearOf).filter(Boolean);
+    return Math.min(yearOf(tr) || 9999, ...ys);
+  } catch (e) { return yearOf(tr); }
+}
+async function importPlaylist(link, fix) {
+  const id = (String(link).match(/playlist[\/:]([A-Za-z0-9]{22})/) || [])[1];
+  if (!id) throw new Error('That doesn\'t look like a Spotify playlist link.');
+  let url = `/playlists/${id}/items?limit=50`, items = [];
+  while (url) {
+    const j = await api(url);
+    items = items.concat(j?.items || []);
+    url = j?.next ? j.next.replace('https://api.spotify.com/v1', '') : null;
+    $('plMsg').textContent = `Reading playlist… ${items.length} songs`;
+  }
+  const tracks = items.map(x => x.item || x.track).filter(t => t && t.type === 'track' && t.uri && !t.is_local);
+  if (!tracks.length) throw new Error('Spotify returned no songs. Is the playlist private and not yours?');
+  let ok = 0, dup = 0;
+  for (let i = 0; i < tracks.length; i++) {
+    const tr = tracks[i], a = tr.artists.map(x => x.name).join(', ');
+    if (cards.some(c => norm(c.t) === norm(tr.name) && norm(c.a.split(',')[0]) === norm(tr.artists[0].name))) { dup++; continue; }
+    const y = fix ? await earliestYear(tr) : yearOf(tr);
+    const imgs = tr.album?.images || [];
+    const r = addCard(tr.name.replace(/ - (\d{4} )?(Remaster(ed)?|Mono|Stereo|Single Version|Radio Edit).*$/i, ''), a, y, { uri: tr.uri, dur: tr.duration_ms, img: safeImg((imgs.find(z => z.width && z.width <= 320) || imgs[0] || {}).url) });
+    r === 'ok' ? ok++ : dup++;
+    if (fix) { $('plMsg').textContent = `Checking years… ${i + 1} of ${tracks.length}`; await sleep(120); }
+  }
+  save();
+  return `Added ${ok} song${ok === 1 ? '' : 's'}` + (dup ? `, ${dup} were already in your deck` : '') + '.';
+}
+
+// ---------- events ----------
+document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => show(b.dataset.view)));
+$('copyRedir').addEventListener('click', async () => { try { await navigator.clipboard.writeText(REDIRECT); $('copyRedir').textContent = 'Copied'; } catch (e) { $('copyRedir').textContent = 'Select and copy'; } });
+$('cidF').addEventListener('submit', e => { e.preventDefault(); const v = $('cid').value.trim(); if (!/^[0-9a-f]{32}$/i.test(v)) { $('setupMsg').textContent = 'A Client ID is 32 letters and numbers. Check that you copied all of it.'; return; } login(v); });
+$('mListen').addEventListener('click', () => { settings.mode = 'listen'; revealed = false; save(); renderTrain(); });
+$('mYear').addEventListener('click', () => { settings.mode = 'year'; revealed = false; save(); renderTrain(); });
+$('card').addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'gF') reveal(); });
+$('card').addEventListener('input', e => { if (e.target.id === 'gY') guess = e.target.value; if (e.target.id === 'kT') knewT = e.target.checked; if (e.target.id === 'kA') knewA = e.target.checked; });
+$('card').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.g) grade(+b.dataset.g);
+  if (b.dataset.p === 'play') play(cur);
+  if (b.dataset.p === 'pause') pause();
+  if (b.dataset.p === 'resume') resume();
+  if (b.id === 'extra') { settings.npd = settings.newToday + 5; save(); chips(); renderTrain(); }
+  if (b.id === 'toLib') show('library');
+});
+document.addEventListener('keydown', e => {
+  if (view !== 'train' || !revealed || e.target.matches('input,textarea,select')) return;
+  if (/^[1-4]$/.test(e.key)) { e.preventDefault(); grade(+e.key - 1); }
+});
+$('q').addEventListener('input', () => { shown = 60; renderLib(); });
+$('filt').addEventListener('change', () => { shown = 60; renderLib(); });
+$('deck').addEventListener('change', () => { shown = 60; renderLib(); });
+$('decks').addEventListener('change', e => {
+  const i = +e.target.dataset.dk; if (isNaN(i)) return;
+  settings.decks = e.target.checked ? [...new Set([...settings.decks, i])] : settings.decks.filter(x => x !== i);
+  save(); chips(); if (!revealed) cur = null; renderLib();
+});
+$('more').addEventListener('click', () => { shown += 60; renderLib(); });
+$('npd').addEventListener('change', e => { settings.npd = Math.max(0, Math.min(200, parseInt(e.target.value, 10) || 0)); save(); chips(); if (!revealed) cur = null; });
+$('startAt').addEventListener('change', e => { settings.start = e.target.value; save(); });
+$('auto').addEventListener('change', e => { settings.auto = e.target.checked; save(); });
+$('list').addEventListener('change', e => {
+  const row = e.target.closest('.song'), k = e.target.dataset.k; if (!row || !k) return;
+  const id = row.dataset.id, c = cards.find(x => x.id === id), v = e.target.value.trim();
+  if (k === 'link') {
+    if (v && !trackId(v)) { e.target.setCustomValidity('Paste a song link that starts with https://open.spotify.com/track/'); e.target.reportValidity(); return; }
+    e.target.setCustomValidity(''); const p = P(id); p.link = v; delete p.uri; delete p.img;
+  }
+  if (k === 't' && v) c.t = v; if (k === 'a' && v) c.a = v; if (k === 'y' && +v >= 1900) c.y = +v;
+  save();
+});
+$('list').addEventListener('click', e => {
+  const b = e.target.closest('button[data-act]'); if (!b) return;
+  const id = b.closest('.song').dataset.id, act = b.dataset.act;
+  if (act === 'off') P(id).off = !P(id).off;
+  if (act === 'reset') { const { link, off, uri, img, dur } = P(id); prog[id] = { iv: 0, ef: 2.5, due: 0, reps: 0, lapses: 0, link, off, uri, img, dur }; }
+  if (act === 'del') {
+    if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to delete'; return; }
+    cards = cards.filter(c => c.id !== id); delete prog[id];
+  }
+  if (cur?.id === id) { cur = null; revealed = false; }
+  save(); chips(); renderLib();
+});
+$('addF').addEventListener('submit', e => {
+  e.preventDefault();
+  const link = $('aL').value.trim();
+  const r = addCard($('aT').value, $('aA').value, $('aY').value, trackId(link) ? { link } : {});
+  $('addMsg').textContent = r === 'ok' ? 'Added. It comes up first among your new songs.' : r === 'dup' ? 'That song is already in your deck.' : 'Fill in title, artist and a year.';
+  if (r === 'ok') { save(); $('addF').reset(); chips(); renderLib(); }
+});
+$('plF').addEventListener('submit', async e => {
+  e.preventDefault(); $('plB').disabled = true;
+  try { $('plMsg').textContent = await importPlaylist($('plU').value.trim(), $('plFix').checked); $('plU').value = ''; }
+  catch (err) { if (err.message !== 'login') $('plMsg').textContent = err.status === 404 ? 'Spotify couldn\'t open that playlist. Playlists made by Spotify itself can\'t be read by apps; copy the songs into a playlist of your own.' : err.message; save(); }
+  $('plB').disabled = false; chips(); renderLib();
+});
+$('bak').addEventListener('click', () => {
+  const blob = new Blob([localStorage.getItem(KEY) || '{}'], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'hit-trainer-backup-' + today() + '.json'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+});
+$('rest').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { const raw = JSON.parse(await f.text()); if (!raw.prog) throw 0; localStorage.setItem(KEY, JSON.stringify(raw)); location.reload(); }
+  catch (err) { $('setMsg').textContent = 'That file isn\'t a Hit trainer backup.'; }
+});
+$('logout').addEventListener('click', () => { setTok(null); showSetup('Disconnected. Your progress stays on this phone.'); });
+
+// ---------- start ----------
+async function start() {
+  $('card').innerHTML = '<p class="qline">Loading songs…</p>';
+  try {
+    const r = await fetch('songs.json'); const j = await r.json();
+    DECKS = j.decks;
+    cards = j.songs.map(([t, a, y, d]) => ({ id: 's' + hash(t + '|' + a), t, a, y, d, custom: false }));
+  } catch (e) { $('card').innerHTML = '<p class="qline">Couldn\'t load songs.json. Check that it was uploaded next to index.html.</p>'; return; }
+  load();
+  if (!settings.decks) settings.decks = DECKS.map((d, i) => i).filter(i => !OFF_BY_DEFAULT.some(w => DECKS[i].includes(w)));
+  rollDay(); chips(); renderDecks();
+  await finishLogin(); show('train');
+}
+start();
+}
+</script>
+</body>
+</html>
