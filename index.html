@@ -500,11 +500,10 @@ function renderTrain() {
   if (!revealed) {
     setDisc(playState === 'playing', '?');
     card.innerHTML = `<span class="tag">${tag}</span>` + (listen
-      ? `<p class="qline">Which song is this?</p>${playerHtml()}
-         <div class="checks"><label><input type="checkbox" id="kT" ${knewT ? 'checked' : ''}> I knew the title</label><label><input type="checkbox" id="kA" ${knewA ? 'checked' : ''}> I knew the artist</label></div>`
+      ? `<p class="qline">Which song is this?</p>${playerHtml()}`
       : `<h2>${esc(c.t)}</h2><p class="artist">${esc(c.a)}</p>${playerHtml()}`) +
       `<form class="guess" id="gF"><input id="gY" type="number" inputmode="numeric" min="1900" max="2100" placeholder="Year" aria-label="Your year guess" value="${esc(guess)}"><button class="go">Reveal</button></form>
-       <p class="note">Say the title and artist out loud, type a year if you like, then reveal.</p>`;
+       <p class="note">Say the title and artist out loud, type a year if you like, then reveal and tick what you got right.</p>`;
     return;
   }
   const g = parseInt(guess, 10), d = isNaN(g) ? null : g - c.y;
@@ -513,6 +512,7 @@ function renderTrain() {
   const s = suggest(c), names = ['Again', 'Hard', 'Good', 'Easy'];
   card.innerHTML = `<span class="tag">${tag}</span><h2>${esc(c.t)}</h2><p class="artist">${esc(c.a)} · ${c.y}</p>
     ${c.d.length ? `<p class="note" style="margin:-6px 0 12px">${esc(deckLine(c))}</p>` : ''}<p class="verdict">${esc(verdict)}</p>
+    ${listen ? `<div class="checks" style="margin:-6px 0 12px"><label><input type="checkbox" id="kT" ${knewT ? 'checked' : ''}> I knew the title</label><label><input type="checkbox" id="kA" ${knewA ? 'checked' : ''}> I knew the artist</label></div>` : ''}
     <div class="grades">${names.map((n, i) => `<button data-g="${i}" class="${s === i ? 'sug' : ''}">${n}<small>${fmt(plan(c, i))}</small></button>`).join('')}</div>
     <p class="note">Yellow is the suggestion from your answers. It decides when this song comes back.</p>`;
 }
@@ -640,7 +640,8 @@ $('cidF').addEventListener('submit', e => { e.preventDefault(); const v = $('cid
 $('mListen').addEventListener('click', () => { settings.mode = 'listen'; revealed = false; save(); renderTrain(); });
 $('mYear').addEventListener('click', () => { settings.mode = 'year'; revealed = false; save(); renderTrain(); });
 $('card').addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'gF') reveal(); });
-$('card').addEventListener('input', e => { if (e.target.id === 'gY') guess = e.target.value; if (e.target.id === 'kT') knewT = e.target.checked; if (e.target.id === 'kA') knewA = e.target.checked; });
+$('card').addEventListener('input', e => { if (e.target.id === 'gY') guess = e.target.value; if (e.target.id === 'kT') knewT = e.target.checked; if (e.target.id === 'kA') knewA = e.target.checked;
+  if (revealed && cur && /^k[TA]$/.test(e.target.id)) { const s = suggest(cur); document.querySelectorAll('.grades button').forEach(b => b.classList.toggle('sug', +b.dataset.g === s)); } });
 $('card').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.g) grade(+b.dataset.g);
